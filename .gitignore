@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Database (auto-generated — don't commit)
+data/search.db
+data/search.db-shm
+data/search.db-wal
+
+# Dataset CSV (auto-generated via npm run generate)
+data/queries.csv
+
+# Logs
+*.log
+npm-debug.log*
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Environment
+.env
+.env.local
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# LaTeX build artifacts
+*.aux
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz

@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Typeahead — Dashboard</title>
+    <meta name="description" content="Interactive dashboard for the Search Typeahead System. Explore suggestions, trending searches, cache metrics and system health.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ────────────────────────── RESET & TOKENS ───────────────────────── */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --sidebar-w: 220px;
+            --bg:        #f0f2f8;
+            --surface:   #ffffff;
+            --border:    #e2e8f0;
+            --text:      #1e293b;
+            --text-2:    #64748b;
+            --text-3:    #94a3b8;
+            --accent:    #6366f1;       /* indigo */
+            --accent-2:  #8b5cf6;       /* violet */
+            --green:     #10b981;
+            --red:       #ef4444;
+            --amber:     #f59e0b;
+            --radius:    14px;
+            --shadow:    0 2px 12px rgba(0,0,0,.07);
+            --shadow-lg: 0 8px 32px rgba(0,0,0,.12);
+            --font:      'Outfit', sans-serif;
+            --mono:      'JetBrains Mono', monospace;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ────────────────────────── SIDEBAR ─────────────────────────────── */
+        .sidebar {
+            width: var(--sidebar-w);
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; left: 0; bottom: 0;
+            z-index: 100;
+            padding: 24px 0 16px;
+        }
+
+        .sidebar-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 20px 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .logo-text { font-size: 15px; font-weight: 700; line-height: 1.2; }
+        .logo-sub  { font-size: 11px; color: var(--text-2); font-weight: 400; }
+
+        .nav { padding: 16px 12px; flex: 1; }
+
+        .nav-label {
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--text-3);
+            padding: 0 8px;
+            margin-bottom: 6px;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-2);
+            transition: all .18s ease;
+            margin-bottom: 2px;
+            border: none; background: none; width: 100%; text-align: left;
+        }
+
+        .nav-item:hover { background: var(--bg); color: var(--text); }
+
+        .nav-item.active {
+            background: linear-gradient(135deg, rgba(99,102,241,.12), rgba(139,92,246,.08));
+            color: var(--accent);
+        }
+
+        .nav-icon { font-size: 16px; flex-shrink: 0; }
+
+        .nav-badge {
+            margin-left: auto;
+            font-size: 10px;
+            background: var(--accent);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .sidebar-footer {
+            padding: 12px 20px 0;
+            border-top: 1px solid var(--border);
+            font-size: 12px;
+            color: var(--text-3);
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--green);
+            margin-right: 5px;
+            animation: pulse-dot 2s infinite;
+        }
+
+        /* ────────────────────────── MAIN ─────────────────────────────────── */
+        .main {
+            margin-left: var(--sidebar-w);
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            position: sticky; top: 0; z-index: 50;
+        }
+
+        .topbar-title { font-size: 16px; font-weight: 600; }
+        .topbar-sub   { font-size: 13px; color: var(--text-2); margin-left: auto; }
+
+        .content { padding: 28px; }
+
+        /* ────────────────────────── PANELS ───────────────────────────────── */
+        .panel { display: none; }
+        .panel.active { display: block; }
+
+        /* ────────────────────────── CARDS ────────────────────────────────── */
+        .card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--text-2);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ────────────────────────── SEARCH PANEL ─────────────────────────── */
+        .search-hero {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%);
+            border-radius: var(--radius);
+            padding: 48px 32px;
+            text-align: center;
+            color: #fff;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .search-hero::before {
+            content: '';
+            position: absolute;
+            top: -40%; left: -10%;
+            width: 60%; height: 200%;
+            background: radial-gradient(circle, rgba(139,92,246,.3) 0%, transparent 70%);
+            pointer-events: none;
+            border-radius: var(--radius);
+        }
+
+        .search-hero h1 { font-size: 30px; font-weight: 700; margin-bottom: 6px; }
+        .search-hero p  { font-size: 15px; color: rgba(255,255,255,.65); margin-bottom: 28px; }
+
+        .hero-search-box {
+            display: flex;
+            align-items: center;
+            background: rgba(255,255,255,.08);
+            border: 1px solid rgba(255,255,255,.15);
+            border-radius: 50px;
+            padding: 6px 6px 6px 22px;
+            backdrop-filter: blur(10px);
+            max-width: 520px;
+            margin: 0 auto;
+            position: relative;
+            transition: all .3s ease;
+        }
+
+        .hero-search-box:focus-within {
+            border-color: rgba(139,92,246,.6);
+            background: rgba(255,255,255,.12);
+            box-shadow: 0 0 0 4px rgba(139,92,246,.15);
+        }
+
+        #mainSearchInput {
+            flex: 1;
+            border: none; outline: none;
+            background: transparent;
+            color: #fff;
+            font-size: 17px;
+            font-family: var(--font);
+            padding: 11px 0;
+        }
+
+        #mainSearchInput::placeholder { color: rgba(255,255,255,.4); }
+
+        .hero-btn {
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: #fff;
+            border: none;
+            padding: 11px 24px;
+            border-radius: 40px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: var(--font);
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+        .hero-btn:hover { filter: brightness(1.1); transform: scale(1.02); }
+
+        .hero-suggestions {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0; right: 0;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            z-index: 200;
+            overflow: hidden;
+            display: none;
+        }
+
+        .hero-suggestions.open { display: block; }
+
+        .hero-sug-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 18px;
+            color: var(--text);
+            cursor: pointer;
+            font-size: 14px;
+            border-bottom: 1px solid var(--border);
+            transition: background .15s;
+        }
+
+        .hero-sug-item:last-child { border-bottom: none; }
+        .hero-sug-item:hover { background: var(--bg); }
+        .hero-sug-item .sug-count { color: var(--text-3); font-size: 12px; font-family: var(--mono); }
+
+        .search-result-toast {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, rgba(16,185,129,.12), rgba(16,185,129,.06));
+            border: 1px solid rgba(16,185,129,.25);
+            color: #065f46;
+            border-radius: 10px;
+            padding: 12px 18px;
+            font-size: 14px;
+            font-weight: 500;
+            animation: slideIn .3s ease;
+        }
+
+        .search-result-toast.show { display: flex; }
+
+        /* ────────────────────────── SUGGEST EXPLORER ─────────────────────── */
+        .explorer-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.4fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .input-group { margin-bottom: 14px; }
+
+        .input-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-2);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        .input-group input:focus, .input-group select:focus {
+            border-color: var(--accent);
+            background: #fff;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: var(--font);
+            cursor: pointer;
+            transition: all .18s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: #fff;
+            width: 100%;
+        }
+
+        .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+        .url-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-family: var(--mono);
+            color: var(--text-2);
+            margin-bottom: 16px;
+            word-break: break-all;
+        }
+
+        .method-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 5px;
+            flex-shrink: 0;
+        }
+
+        .get  { background: rgba(16,185,129,.12); color: #047857; }
+        .post { background: rgba(245,158,11,.12); color: #92400e; }
+
+        .response-box {
+            background: #1e1e2e;
+            border-radius: 10px;
+            padding: 16px;
+            font-family: var(--mono);
+            font-size: 13px;
+            color: #cdd6f4;
+            min-height: 140px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.6;
+        }
+
+        .response-box .json-key    { color: #89b4fa; }
+        .response-box .json-string { color: #a6e3a1; }
+        .response-box .json-number { color: #fab387; }
+        .response-box .json-bool   { color: #f38ba8; }
+
+        .result-list { list-style: none; }
+
+        .result-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border-bottom: 1px solid var(--border);
+            transition: background .15s;
+            cursor: pointer;
+        }
+
+        .result-item:last-child { border-bottom: none; }
+        .result-item:hover { background: var(--bg); }
+
+        .result-rank {
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-2);
+            flex-shrink: 0;
+        }
+
+        .result-query { flex: 1; font-size: 14px; }
+        .result-count { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+
+        /* ────────────────────────── TRENDING PANEL ───────────────────────── */
+        .mode-toggle {
+            display: inline-flex;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 4px;
+            margin-bottom: 20px;
+        }
+
+        .mode-toggle button {
+            padding: 7px 20px;
+            border: none;
+            border-radius: 7px;
+            font-family: var(--font);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            background: transparent;
+            color: var(--text-2);
+            transition: all .2s;
+        }
+
+        .mode-toggle button.active {
+            background: var(--surface);
+            color: var(--text);
+            box-shadow: var(--shadow);
+        }
+
+        .trend-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 13px 16px;
+            border-radius: 10px;
+            background: var(--bg);
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all .2s;
+            border: 1px solid transparent;
+        }
+
+        .trend-item:hover { border-color: var(--border); background: #fff; transform: translateX(4px); }
+
+        .trend-rank {
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; font-weight: 700;
+            flex-shrink: 0;
+            background: var(--border);
+            color: var(--text-2);
+        }
+
+        .trend-item:nth-child(1) .trend-rank { background: linear-gradient(135deg,#f59e0b,#d97706); color:#fff; }
+        .trend-item:nth-child(2) .trend-rank { background: linear-gradient(135deg,#94a3b8,#64748b); color:#fff; }
+        .trend-item:nth-child(3) .trend-rank { background: linear-gradient(135deg,#b45309,#92400e); color:#fff; }
+
+        .trend-query { flex: 1; font-size: 15px; }
+
+        .trend-recent {
+            font-size: 11px;
+            background: rgba(99,102,241,.1);
+            color: var(--accent);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        .trend-count { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+
+        /* ────────────────────────── METRICS PANEL ────────────────────────── */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 18px;
+            box-shadow: var(--shadow);
+        }
+
+        .stat-label { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+        .stat-value { font-size: 26px; font-weight: 700; }
+        .stat-sub   { font-size: 11px; color: var(--text-2); margin-top: 4px; }
+
+        .stat-green { color: var(--green); }
+        .stat-blue  { color: var(--accent); }
+        .stat-amber { color: var(--amber); }
+
+        .node-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .node-card {
+            background: var(--bg);
+            border-radius: 10px;
+            padding: 14px;
+            border: 1px solid var(--border);
+        }
+
+        .node-name { font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+
+        .hit-bar-bg {
+            height: 6px;
+            background: var(--border);
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 6px 0;
+        }
+
+        .hit-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--green), #34d399);
+            border-radius: 3px;
+            transition: width .5s ease;
+        }
+
+        .node-stats { display: flex; gap: 12px; font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+
+        /* ────────────────────────── CACHE DEBUG ─────────────────────────── */
+        .debug-result {
+            display: none;
+        }
+
+        .debug-result.show { display: block; }
+
+        .cache-visual {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+        }
+
+        .cache-node-block {
+            flex: 1;
+            min-width: 120px;
+            background: var(--bg);
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+            transition: all .3s;
+        }
+
+        .cache-node-block.owner {
+            border-color: var(--accent);
+            background: rgba(99,102,241,.06);
+        }
+
+        .cache-node-block.hit {
+            border-color: var(--green);
+            background: rgba(16,185,129,.06);
+        }
+
+        .node-label { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+        .node-status { font-size: 11px; color: var(--text-2); }
+
+        .key-display {
+            background: #1e1e2e;
+            color: #89b4fa;
+            font-family: var(--mono);
+            font-size: 13px;
+            border-radius: 8px;
+            padding: 10px 14px;
+            margin-top: 12px;
+            word-break: break-all;
+        }
+
+        /* ────────────────────────── UTILITIES ────────────────────────────── */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-3);
+            font-size: 14px;
+        }
+
+        .loading { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; padding: 16px 0; }
+
+        .spinner {
+            width: 18px; height: 18px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .pill-green { background: rgba(16,185,129,.1); color: #047857; }
+        .pill-red   { background: rgba(239,68,68,.1); color: #b91c1c; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.4} }
+        @keyframes slideIn { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+
+        @media(max-width:768px) {
+            .sidebar { display:none; }
+            .main { margin-left:0; }
+            .explorer-grid { grid-template-columns: 1fr; }
+            .node-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════ SIDEBAR ══════════════════════════════════ -->
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <div class="logo-icon">🔍</div>
+        <div>
+            <div class="logo-text">Typeahead</div>
+            <div class="logo-sub">Search Dashboard</div>
+        </div>
+    </div>
+
+    <nav class="nav">
+        <div class="nav-label">Navigation</div>
+        <button class="nav-item active" onclick="switchTab('search', this)" id="tab-search">
+            <span class="nav-icon">🏠</span> Search
+        </button>
+        <button class="nav-item" onclick="switchTab('explorer', this)" id="tab-explorer">
+            <span class="nav-icon">🧪</span> API Explorer
+        </button>
+        <button class="nav-item" onclick="switchTab('trending', this)" id="tab-trending">
+            <span class="nav-icon">📈</span> Trending
+        </button>
+        <button class="nav-item" onclick="switchTab('metrics', this)" id="tab-metrics">
+            <span class="nav-icon">📊</span> Metrics
+        </button>
+        <button class="nav-item" onclick="switchTab('cache', this)" id="tab-cache">
+            <span class="nav-icon">🗄️</span> Cache Debug
+        </button>
+    </nav>
+
+    <div class="sidebar-footer">
+        <span class="status-dot"></span> Server Online
+        <br><span style="margin-left:12px">localhost:3000</span>
+    </div>
+</aside>
+
+<!-- ══════════════════════════════ MAIN ════════════════════════════════════ -->
+<main class="main">
+    <div class="topbar">
+        <span id="topbar-title" class="topbar-title">🏠 Search</span>
+        <span class="topbar-sub" id="topbar-sub">Start typing to see suggestions</span>
+    </div>
+
+    <div class="content">
+
+        <!-- ──────────────── SEARCH PANEL ─────────────────────────────── -->
+        <div class="panel active" id="panel-search">
+            <div class="search-hero">
+                <h1>Search Typeahead</h1>
+                <p>Type to see suggestions, powered by in-memory Trie + Redis cache</p>
+                <div class="hero-search-box" id="heroSearchBox">
+                    <input type="text" id="mainSearchInput" placeholder="Search anything..." autocomplete="off" autofocus>
+                    <button class="hero-btn" onclick="submitMainSearch()">Search</button>
+                    <div class="hero-suggestions" id="heroSuggestions"></div>
+                </div>
+            </div>
+
+            <div id="searchToast" class="search-result-toast">
+                <span>✅</span><span id="toastText"></span>
+            </div>
+
+            <div class="card">
+                <div class="card-title">📋 Last Suggestions</div>
+                <ul class="result-list" id="lastSuggestions">
+                    <div class="empty-state">Type in the search box above to see suggestions here</div>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ──────────────── API EXPLORER ─────────────────────────────── -->
+        <div class="panel" id="panel-explorer">
+            <div class="explorer-grid">
+                <div>
+                    <!-- GET /suggest -->
+                    <div class="card">
+                        <div class="card-title">🔍 GET /suggest</div>
+                        <div class="url-tag"><span class="method-badge get">GET</span>/suggest?q=…&amp;mode=…</div>
+                        <div class="input-group">
+                            <label>Prefix (q)</label>
+                            <input type="text" id="suggestPrefix" placeholder="e.g. iph" oninput="updateSuggestUrl()">
+                        </div>
+                        <div class="input-group">
+                            <label>Mode</label>
+                            <select id="suggestMode" onchange="updateSuggestUrl()">
+                                <option value="basic">basic (by count)</option>
+                                <option value="enhanced">enhanced (recency-aware)</option>
+                            </select>
+                        </div>
+                        <div class="url-tag" id="suggestUrlPreview" style="margin-bottom:14px"><span class="method-badge get">GET</span>/suggest?q=&amp;mode=basic</div>
+                        <button class="btn btn-primary" onclick="runSuggest()">▶ Run Request</button>
+                    </div>
+
+                    <!-- POST /search -->
+                    <div class="card">
+                        <div class="card-title">📨 POST /search</div>
+                        <div class="url-tag"><span class="method-badge post">POST</span>/search</div>
+                        <div class="input-group">
+                            <label>Query</label>
+                            <input type="text" id="searchQuery" placeholder="e.g. iphone charger">
+                        </div>
+                        <button class="btn btn-primary" onclick="runSearch()">▶ Submit Search</button>
+                    </div>
+                </div>
+
+                <!-- Response Panel -->
+                <div>
+                    <div class="card" style="height:100%">
+                        <div class="card-title">📄 Response
+                            <span id="responseStatus" class="pill pill-green" style="display:none"></span>
+                        </div>
+                        <div id="explorerResponse" class="response-box">// Response will appear here after running a request</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ──────────────── TRENDING ──────────────────────────────────── -->
+        <div class="panel" id="panel-trending">
+            <div class="mode-toggle">
+                <button class="active" id="trendBasicBtn" onclick="switchTrendMode('basic')">📊 All Time</button>
+                <button id="trendEnhBtn" onclick="switchTrendMode('enhanced')">🔥 Trending Now</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Top Searches <span id="trendModeLabel" class="pill pill-green">All Time</span></div>
+                <div id="trendingContent">
+                    <div class="loading"><div class="spinner"></div>Loading trending searches…</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ──────────────── METRICS ──────────────────────────────────── -->
+        <div class="panel" id="panel-metrics">
+            <div id="metricsContent">
+                <div class="loading"><div class="spinner"></div>Fetching metrics…</div>
+            </div>
+        </div>
+
+        <!-- ──────────────── CACHE DEBUG ──────────────────────────────── -->
+        <div class="panel" id="panel-cache">
+            <div class="card">
+                <div class="card-title">🗄️ Cache Routing Debugger</div>
+                <p style="font-size:14px; color:var(--text-2); margin-bottom:16px">
+                    Enter any prefix to see which Redis node owns it (consistent hashing) and whether it's currently cached.
+                </p>
+                <div style="display:flex;gap:10px;align-items:flex-end">
+                    <div class="input-group" style="flex:1;margin:0">
+                        <label>Prefix</label>
+                        <input type="text" id="debugPrefix" placeholder="e.g. iph" onkeydown="if(event.key==='Enter')runCacheDebug()">
+                    </div>
+                    <button class="btn btn-primary" style="width:auto;padding:10px 22px" onclick="runCacheDebug()">Debug</button>
+                </div>
+            </div>
+
+            <div class="debug-result" id="debugResult">
+                <div class="cache-visual" id="cacheVisual"></div>
+                <div class="key-display" id="cacheKeyDisplay"></div>
+                <div class="card" style="margin-top:16px">
+                    <div class="card-title">Raw Response</div>
+                    <div id="debugResponse" class="response-box"></div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /content -->
+</main>
+
+<!-- ══════════════════════════════ SCRIPT ══════════════════════════════════ -->
+<script>
+// ──────────── Tab switching ───────────────────────────────────────────────
+const tabMeta = {
+    search:   { title: '🏠 Search',       sub: 'Start typing to see suggestions' },
+    explorer: { title: '🧪 API Explorer', sub: 'Try /suggest and /search routes interactively' },
+    trending: { title: '📈 Trending',     sub: 'See what\'s popular right now' },
+    metrics:  { title: '📊 Metrics',      sub: 'Live system performance data' },
+    cache:    { title: '🗄️ Cache Debug',   sub: 'Inspect consistent hashing node routing' },
+};
+
+function switchTab(tab, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+    btn.classList.add('active');
+    document.getElementById('topbar-title').textContent = tabMeta[tab].title;
+    document.getElementById('topbar-sub').textContent   = tabMeta[tab].sub;
+    if (tab === 'trending') loadTrending();
+    if (tab === 'metrics')  loadMetrics();
+}
+
+// ──────────── Utilities ───────────────────────────────────────────────────
+function fmt(n) {
+    if (n >= 1e6) return (n/1e6).toFixed(1)+'M';
+    if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
+    return String(n);
+}
+
+function syntaxHL(json) {
+    return JSON.stringify(json, null, 2)
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+            let cls = 'json-number';
+            if (/^"/.test(m)) cls = /:$/.test(m) ? 'json-key' : 'json-string';
+            else if (/true|false/.test(m)) cls = 'json-bool';
+            return `<span class="${cls}">${m}</span>`;
+        });
+}
+
+function setResponse(el, data, ok=true) {
+    el.innerHTML = syntaxHL(data);
+    const badge = document.getElementById('responseStatus');
+    if (badge) {
+        badge.style.display = 'inline-flex';
+        badge.textContent = ok ? '200 OK' : 'Error';
+        badge.className = 'pill ' + (ok ? 'pill-green' : 'pill-red');
+    }
+}
+
+// ──────────── SEARCH PANEL ────────────────────────────────────────────────
+let mainDebounce = null;
+let mainAbort   = null;
+let mainSugs    = [];
+let mainSel     = -1;
+
+const msi   = document.getElementById('mainSearchInput');
+const heroD = document.getElementById('heroSuggestions');
+
+msi.addEventListener('input', e => {
+    clearTimeout(mainDebounce);
+    const q = e.target.value.trim();
+    if (!q) { heroD.classList.remove('open'); return; }
+    mainDebounce = setTimeout(() => fetchMain(q), 300);
+});
+
+msi.addEventListener('keydown', e => {
+    const items = heroD.querySelectorAll('.hero-sug-item');
+    if (e.key === 'ArrowDown')  { e.preventDefault(); mainSel = Math.min(mainSel+1, items.length-1); hiMain(items); }
+    if (e.key === 'ArrowUp')    { e.preventDefault(); mainSel = Math.max(mainSel-1, 0); hiMain(items); }
+    if (e.key === 'Enter')      { if (mainSel >= 0) { msi.value = mainSugs[mainSel].query; heroD.classList.remove('open'); } submitMainSearch(); }
+    if (e.key === 'Escape')     { heroD.classList.remove('open'); }
+});
+
+function hiMain(items) {
+    items.forEach((it,i) => it.style.background = i===mainSel ? 'var(--bg)' : '');
+}
+
+async function fetchMain(q) {
+    if (mainAbort) mainAbort.abort();
+    mainAbort = new AbortController();
+    try {
+        const r = await fetch(`/suggest?q=${encodeURIComponent(q)}&mode=basic`, { signal: mainAbort.signal });
+        mainSugs = await r.json();
+        mainSel = -1;
+        renderMainSugs(mainSugs);
+        renderLastSugs(mainSugs);
+    } catch(e) { if (e.name !== 'AbortError') heroD.classList.remove('open'); }
+}
+
+function renderMainSugs(data) {
+    if (!data.length) { heroD.classList.remove('open'); return; }
+    heroD.innerHTML = data.map((it,i) =>
+        `<div class="hero-sug-item" 
+             onmousedown="event.preventDefault(); pickSug(${i})">
+            <span>🔍 ${escH(it.query)}</span>
+            <span class="sug-count">${fmt(it.count)}</span>
+        </div>`
+    ).join('');
+    heroD.classList.add('open');
+}
+
+function renderLastSugs(data) {
+    const el = document.getElementById('lastSuggestions');
+    if (!data.length) { el.innerHTML = '<div class="empty-state">No suggestions found</div>'; return; }
+    el.innerHTML = data.map((it,i) =>
+        `<li class="result-item">
+            <span class="result-rank">${i+1}</span>
+            <span class="result-query">${escH(it.query)}</span>
+            <span class="result-count">${fmt(it.count)}</span>
+        </li>`
+    ).join('');
+}
+
+function pickSug(i) {
+    if (!mainSugs[i]) return;
+    msi.value = mainSugs[i].query;
+    heroD.classList.remove('open');
+    msi.focus();
+}
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('#heroSearchBox')) heroD.classList.remove('open');
+});
+
+async function submitMainSearch() {
+    const q = msi.value.trim();
+    if (!q) return;
+    heroD.classList.remove('open');
+    try {
+        const r = await fetch('/search', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({query:q}) });
+        const d = await r.json();
+        const toast = document.getElementById('searchToast');
+        document.getElementById('toastText').textContent = `"${q}" — ${d.message || d.error}`;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3500);
+        loadTrending();
+    } catch(e) { console.error(e); }
+}
+
+// ──────────── API EXPLORER ────────────────────────────────────────────────
+function updateSuggestUrl() {
+    const q = document.getElementById('suggestPrefix').value;
+    const m = document.getElementById('suggestMode').value;
+    document.getElementById('suggestUrlPreview').innerHTML =
+        `<span class="method-badge get">GET</span>/suggest?q=${encodeURIComponent(q)}&amp;mode=${m}`;
+}
+
+async function runSuggest() {
+    const q = document.getElementById('suggestPrefix').value;
+    const m = document.getElementById('suggestMode').value;
+    const el = document.getElementById('explorerResponse');
+    el.textContent = '// Loading…';
+    try {
+        const r = await fetch(`/suggest?q=${encodeURIComponent(q)}&mode=${m}`);
+        const d = await r.json();
+        setResponse(el, d, r.ok);
+    } catch(e) { el.textContent = '// Network error'; }
+}
+
+async function runSearch() {
+    const q = document.getElementById('searchQuery').value.trim();
+    if (!q) return;
+    const el = document.getElementById('explorerResponse');
+    el.textContent = '// Loading…';
+    try {
+        const r = await fetch('/search', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({query:q}) });
+        const d = await r.json();
+        setResponse(el, d, r.ok);
+    } catch(e) { el.textContent = '// Network error'; }
+}
+
+// ──────────── TRENDING ────────────────────────────────────────────────────
+let trendMode = 'basic';
+
+function switchTrendMode(mode) {
+    trendMode = mode;
+    document.getElementById('trendBasicBtn').classList.toggle('active', mode==='basic');
+    document.getElementById('trendEnhBtn').classList.toggle('active', mode==='enhanced');
+    document.getElementById('trendModeLabel').textContent = mode === 'basic' ? 'All Time' : 'Trending Now';
+    document.getElementById('trendModeLabel').className   = 'pill ' + (mode==='basic' ? 'pill-green' : 'pill-red');
+    loadTrending();
+}
+
+async function loadTrending() {
+    const el = document.getElementById('trendingContent');
+    el.innerHTML = '<div class="loading"><div class="spinner"></div>Loading…</div>';
+    try {
+        const r = await fetch(`/trending?mode=${trendMode}&limit=10`);
+        const d = await r.json();
+        el.innerHTML = d.map((it, i) =>
+            `<div class="trend-item">
+                <span class="trend-rank">${i+1}</span>
+                <span class="trend-query">${escH(it.query)}${it.recentCount ? `<span class="trend-recent">🔥 ${it.recentCount} recent</span>` : ''}</span>
+                <span class="trend-count">${fmt(it.count)}</span>
+             </div>`
+        ).join('');
+    } catch(e) { el.innerHTML = '<div class="empty-state">Failed to load trending data</div>'; }
+}
+
+// ──────────── METRICS ────────────────────────────────────────────────────
+async function loadMetrics() {
+    const el = document.getElementById('metricsContent');
+    el.innerHTML = '<div class="loading"><div class="spinner"></div>Fetching metrics…</div>';
+    try {
+        const r = await fetch('/metrics');
+        const d = await r.json();
+        const nodes = d.cache?.nodes || {};
+        const totalHits   = Object.values(nodes).reduce((s,n) => s+(n.hits||0), 0);
+        const totalMisses = Object.values(nodes).reduce((s,n) => s+(n.misses||0), 0);
+        const hitRate = totalHits+totalMisses > 0 ? ((totalHits/(totalHits+totalMisses))*100).toFixed(1) : '—';
+
+        el.innerHTML = `
+        <div class="stat-grid">
+            <div class="stat-card">
+                <div class="stat-label">Uptime</div>
+                <div class="stat-value stat-blue">${d.server?.uptime || '—'}</div>
+                <div class="stat-sub">Server running</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Avg Latency</div>
+                <div class="stat-value stat-green">${d.latency?.average || '—'}</div>
+                <div class="stat-sub">p95: ${d.latency?.p95 || '—'} · p99: ${d.latency?.p99 || '—'}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Cache Hit Rate</div>
+                <div class="stat-value stat-green">${hitRate}%</div>
+                <div class="stat-sub">${fmt(totalHits)} hits / ${fmt(totalMisses)} misses</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Write Savings</div>
+                <div class="stat-value stat-amber">${d.batchWrites?.savingsPercent || '—'}</div>
+                <div class="stat-sub">${(d.batchWrites?.writesSaved||0).toLocaleString()} DB writes saved</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Searches</div>
+                <div class="stat-value">${(d.server?.totalSearches||0).toLocaleString()}</div>
+                <div class="stat-sub">${d.batchWrites?.totalFlushes||0} batch flushes</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Trie Nodes</div>
+                <div class="stat-value">${(d.trie?.totalNodes||0).toLocaleString()}</div>
+                <div class="stat-sub">~${d.trie?.estimatedMemoryKB||0} KB memory</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">🗄️ Cache Nodes (Redis)</div>
+            <div class="node-grid">
+                ${Object.entries(nodes).map(([name, n]) => {
+                    const hr = parseFloat(n.hitRate) || 0;
+                    return `<div class="node-card">
+                        <div class="node-name">${name}</div>
+                        <div class="hit-bar-bg"><div class="hit-bar-fill" style="width:${hr}%"></div></div>
+                        <div class="node-stats">
+                            <span>✅ ${n.hits} hits</span>
+                            <span>❌ ${n.misses} misses</span>
+                            <span>${n.hitRate}</span>
+                            <span>${n.entries} keys</span>
+                        </div>
+                    </div>`;
+                }).join('')}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📦 Trending</div>
+            <div class="node-stats" style="gap:20px;font-size:13px">
+                <span>Tracked queries: <b>${d.trending?.trackedQueries||0}</b></span>
+                <span>Window: <b>${d.trending?.windowMinutes||60} min</b></span>
+                <span>Recent searches: <b>${(d.trending?.totalRecentSearches||0).toLocaleString()}</b></span>
+                <span>DB total: <b>${(d.database?.totalQueries||0).toLocaleString()}</b></span>
+            </div>
+        </div>`;
+    } catch(e) { el.innerHTML = '<div class="empty-state">Failed to load metrics — is Redis running?</div>'; }
+}
+
+// ──────────── CACHE DEBUG ─────────────────────────────────────────────────
+async function runCacheDebug() {
+    const prefix = document.getElementById('debugPrefix').value.trim();
+    if (!prefix) return;
+    const resultEl = document.getElementById('debugResult');
+    const respEl   = document.getElementById('debugResponse');
+    resultEl.classList.remove('show');
+    try {
+        const r = await fetch(`/cache/debug?prefix=${encodeURIComponent(prefix)}`);
+        const d = await r.json();
+
+        const nodes = ['Node-1','Node-2','Node-3','Node-4'];
+        document.getElementById('cacheVisual').innerHTML = nodes.map(n => {
+            const isOwner = n === d.cacheNode;
+            const isHit   = isOwner && d.cacheHit;
+            return `<div class="cache-node-block ${isOwner ? (isHit ? 'hit' : 'owner') : ''}">
+                <div class="node-label">${n}</div>
+                <div class="node-status">
+                    ${isOwner ? (isHit ? '✅ Hit (owns key)' : '🎯 Owner (miss)') : '—'}
+                </div>
+            </div>`;
+        }).join('');
+
+        document.getElementById('cacheKeyDisplay').textContent =
+            `Redis key: cache:${d.cacheNode}:${prefix}    TTL: ${d.ttl/1000}s`;
+
+        respEl.innerHTML = syntaxHL(d);
+        resultEl.classList.add('show');
+    } catch(e) { resultEl.classList.add('show'); respEl.textContent = '// Error — is Redis running?'; }
+}
+
+// ──────────── Escape HTML ─────────────────────────────────────────────────
+function escH(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+</script>
+</body>
+</html>
