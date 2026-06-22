@@ -51,6 +51,28 @@ Built with **Node.js**, **Express**, and **SQLite**.
 
 ---
 
+## 📸 Screenshots
+
+Here are the key views of the Search Typeahead Dashboard:
+
+### 1. Search Interface
+*(Place your screenshot here: `![Search UI](./screenshots/search.png)`)*
+**Notes:** The main search interface featuring a debounced input field. It instantly fetches and displays up to 10 suggestions (sorted by count) as the user types, powered by the in-memory Prefix Trie and Redis Cache.
+
+### 2. Trending Searches (Enhanced Mode)
+*(Place your screenshot here: `![Trending](./screenshots/trending.png)`)*
+**Notes:** The Trending panel shows real-time popular queries. The "Trending Now" mode uses a 60-minute sliding window via Redis Sorted Sets to boost queries with recent search activity (highlighted with 🔥 badges).
+
+### 3. Cache Routing Debugger
+*(Place your screenshot here: `![Cache Debug](./screenshots/cache-debug.png)`)*
+**Notes:** Proves the Consistent Hashing implementation. Entering a prefix reveals which of the 4 physical Redis nodes is responsible for it, preventing hot-spots and ensuring even load distribution.
+
+### 4. System Metrics
+*(Place your screenshot here: `![Metrics](./screenshots/metrics.png)`)*
+**Notes:** A live health dashboard displaying average latency, cache hit rates, memory footprint, and the **Batch Writer savings** (showing how batching reduces database writes by up to ~98%).
+
+---
+
 ## 🚀 Quick Start
 
 ### Prerequisites
